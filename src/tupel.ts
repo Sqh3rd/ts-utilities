@@ -5,8 +5,10 @@ export type SameLength<A extends any[], B extends any[]> = Equals<
   B["length"]
 >;
 
-type _ReverseTuple<T extends any[], Counter extends number[] = []> =
-  SameLength<T, Counter> extends true ? []
-  : [..._ReverseTuple<T, [0, ...Counter]>, T[Counter["length"]]];
+type _ReverseTuple<T extends any[]> =
+T extends [infer Cur, ...infer Rest] ?
+  [..._ReverseTuple<Rest>, Cur] : T;
 
 export type ReverseTuple<T extends any[]> = _ReverseTuple<T>;
+
+type T = _ReverseTuple<[1, 2, 3]>

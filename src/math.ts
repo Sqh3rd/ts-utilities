@@ -1,4 +1,5 @@
 import type {
+  And,
   Equals,
   EqualsV,
   Extends,
@@ -7,7 +8,7 @@ import type {
   Not,
   Or,
 } from "./basic";
-import type { SameLength } from "./tupel";
+import type { ReverseTuple, SameLength } from "./tupel";
 
 type Digits = {
   "0": 0;
@@ -152,6 +153,8 @@ type StringifiedNumber<T extends string> = {
 };
 
 export type ParseNumber<N extends number = number> = StringifiedNumber<`${N}`>;
+type _ParseNumbers<T extends number[], Counter extends number[] = []> = Counter["length"] extends T["length"] ? [] : [ParseNumber<T[Counter["length"]]>, ..._ParseNumbers<T, [0, ...Counter]>];
+export type ParseNumbers<T extends number[]> = _ParseNumbers<T>;
 
 type CompareDigit<A extends number, B extends number> =
   DigitUnions[A & keyof DigitUnions] extends infer UnionA ?
@@ -211,6 +214,18 @@ export type Compare<A extends number, B extends number> = _Compare<
   ParseNumber<A>,
   ParseNumber<B>
 >;
+export type LessThan<A extends number, B extends number> = Equals<Compare<A, B>, -1>;
+export type LessThanOrEqual<A extends number, B extends number> = Not<Equals<Compare<A, B>, 1>>;
+export type GreaterThan<A extends number, B extends number> = Equals<Compare<A, B>, 1>;
+export type GreaterThanOrEqual<A extends number, B extends number> = Not<Equals<Compare<A, B>, -1>>;
+
+type SortDirection = "asc" | "desc";
+type IsInOrder<A extends number, B extends number, Direction extends SortDirection> = IfThenElse<Equals<Direction, "asc">, LessThanOrEqual<A, B>, GreaterThanOrEqual<A, B>>;
+type BubbleSort<T extends number[], Direction extends SortDirection> = T extends [infer A extends number, infer B extends number, ...infer R extends number[]] ? IfThenElse<IsInOrder<A, B, Direction>, [A, ...BubbleSort<[B, ...R], Direction>], [B, ...BubbleSort<[A, ...R], Direction>]> : T extends [infer A extends number, infer B extends number] ? IfThenElse<IsInOrder<A, B, Direction>, [A, B], [B, A]> : T;
+type IsSorted<T extends number[], Direction extends SortDirection> = T extends [infer A extends number, infer B extends number, ...infer R extends number[]] ? IfThenElse<IsInOrder<A, B, Direction>, IsSorted<[B, ...R], Direction>, false> : T extends [infer A extends number, infer B extends number] ? IsInOrder<A, B, Direction> : true;
+type _Sort<T extends number[], Direction extends SortDirection, Counter extends number[] = []> = Counter["length"] extends 30 ? "Maximum Recursion Depth reached" & T : BubbleSort<T, Direction> extends infer Result extends number[]? IsSorted<Result, Direction> extends true ? Result : _Sort<Result, Direction, [0, ...Counter]> : never
+export type Sort<T extends number[], Direction extends SortDirection = "desc"> = _Sort<T, Direction>;
+type SortTest = Sort<[1, 5, 3, 2, 4], "asc">
 
 type AddDigits<A extends number, B extends number> =
   A extends 0 ? B
@@ -228,8 +243,8 @@ type AddDigitArrays<
   Remainder extends number = 0,
   Counter extends number[] = [],
 > = IfThenElse<
-  EqualsV<[A["length"], B["length"], Counter["length"]]>,
-  [Remainder],
+  And<LessThanOrEqual<A["length"], Counter["length"]>, LessThanOrEqual<B["length"], Counter["length"]>>,
+  IfThenElse<Equals<Remainder, 0>, [], [Remainder]>,
   IfThenElse<
     Equals<A[Counter["length"]], undefined>,
     ConvertResultToMajorMinor<
@@ -257,15 +272,6 @@ type AddDigitArrays<
                 >,
               ]
           : never
-        : AddDigits<Result, B[Counter["length"]]> extends (
-          infer SecondResult extends number
-        ) ?
-          `${SecondResult}` extends (
-            `${infer SecondMajor extends number}${infer SecondMinor extends number}`
-          ) ?
-            [SecondMinor, ...AddDigitArrays<A, B, SecondMajor, [0, ...Counter]>]
-          : [SecondResult, ...AddDigitArrays<A, B, 0, [0, ...Counter]>]
-        : never
       >
     : never
   >
@@ -292,14 +298,21 @@ type RecursivelyAddDigitsFromMultipleNumbers<T extends number[][]> =
   ) ?
     IfThenElse<
       Equals<Result["length"], 1>,
-      Result,
+      Result[0],
       _RecursivelyAddDigitsFromMultipleNumbers<Result>
     >
   : never;
 //type AddBeforeCommaDigits<T extends ParseNumber[]> = ;
-type T = _RecursivelyAddDigitsFromMultipleNumbers<
-  _RecursivelyAddDigitsFromMultipleNumbers<[[2, 3], [9, 1], [7, 2]]>
->;
 //type _AddV<T extends number[], Counter extends number[] = []> = ;
 //type AddV<T extends number[]> = ;
 //type Add<A extends number, B extends number> = IfThenElse<Equals<A, 0>, B, IfThenElse<Equals<B, 0>, A, _Add<>>;
+
+
+type GetAfterCommaDigits<T extends ParseNumber[]> = T extends [infer Cur extends ParseNumber, ...infer Rest extends ParseNumber[]] ? 
+[ReverseTuple<Cur["afterComma"]>, ...GetAfterCommaDigits<Rest>] : [ReverseTuple<T[0]["afterComma"]>];
+type AddAfterCommaDigits<T extends ParseNumber[]> = RecursivelyAddDigitsFromMultipleNumbers<GetAfterCommaDigits<T>> extends infer Result extends number[] ? Result : never;
+type _AddV<T extends ParseNumber[]> = ;
+export type AddV<T extends number[]> = _AddV<ParseNumbers<T>>;
+export type Add<A extends number, B extends number> = _Add<ParseNumber<A>, ParseNumber<B>>;
+
+type T = AddAfterCommaDigits<[ParseNumber<5>, ParseNumber<10>]>

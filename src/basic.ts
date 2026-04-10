@@ -61,3 +61,7 @@ type _OrV<T extends boolean[], Counter extends number[] = []> = IfThenElse<
 >;
 export type AndV<T extends boolean[]> = _AndV<T>;
 export type OrV<T extends boolean[]> = _OrV<T>;
+
+type GuardT = [boolean, string];
+export type Guard<G extends GuardT> = IfThenElse<G[0], G[1], {}>;
+export type GuardV<Gs extends GuardT[]> = Gs extends [infer Cur extends GuardT, ...infer Rest extends GuardT[]] ? Guard<Cur> & GuardV<Rest> : Guard<Gs[0]>;

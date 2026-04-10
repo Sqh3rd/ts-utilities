@@ -3,6 +3,7 @@ import type {
   Equals,
   EqualsV,
   Extends,
+  GuardV,
   IfThenElse,
   Keys,
   Not,
@@ -218,6 +219,8 @@ export type LessThan<A extends number, B extends number> = Equals<Compare<A, B>,
 export type LessThanOrEqual<A extends number, B extends number> = Not<Equals<Compare<A, B>, 1>>;
 export type GreaterThan<A extends number, B extends number> = Equals<Compare<A, B>, 1>;
 export type GreaterThanOrEqual<A extends number, B extends number> = Not<Equals<Compare<A, B>, -1>>;
+export type SameSign<A extends number, B extends number> = Equals<ParseNumber<A>["isNegative"], ParseNumber<B>["isNegative"]>;
+export type Absolute<A extends number> = ;
 
 type SortDirection = "asc" | "desc";
 type IsInOrder<A extends number, B extends number, Direction extends SortDirection> = IfThenElse<Equals<Direction, "asc">, LessThanOrEqual<A, B>, GreaterThanOrEqual<A, B>>;
@@ -226,6 +229,22 @@ type IsSorted<T extends number[], Direction extends SortDirection> = T extends [
 type _Sort<T extends number[], Direction extends SortDirection, Counter extends number[] = []> = Counter["length"] extends 30 ? "Maximum Recursion Depth reached" & T : BubbleSort<T, Direction> extends infer Result extends number[]? IsSorted<Result, Direction> extends true ? Result : _Sort<Result, Direction, [0, ...Counter]> : never
 export type Sort<T extends number[], Direction extends SortDirection = "desc"> = _Sort<T, Direction>;
 type SortTest = Sort<[1, 5, 3, 2, 4], "asc">
+
+export type Max<A extends number, B extends number> = IfThenElse<GreaterThan<A, B>, A, B>;
+type _MaxV<M extends number, T extends number[]> = T extends [infer Contender extends number, ...infer Rest extends number[]] ? _MaxV<Max<Contender, M>, Rest> : Max<T[0], M>;
+export type MaxV<T extends number[]> = IfThenElse<Equals<T["length"], 0>, never, _MaxV<T[0], T>>;
+type MaxVTest = MaxV<[1, 2, 3, 5, 4]>;
+
+type SplitDirection = "f" | "b";
+type SplitStart<T extends any[], Start extends number, Direction extends SplitDirection, Count extends number[]> = IfThenElse<Equals<Count["length"], Start>, IfThenElse<Equals<Direction, "f">, T, []>, Direction extends "f" ? T extends [infer _, ...infer Rest extends any[]] ? SplitStart<Rest, Start, Direction, [0, ...Count]> : T : T extends [...infer Rest extends any[], infer _] ? [...SplitStart<Rest, Start, Direction, [0, ...Count]>, _] : T>;
+type SplitEnd<T extends any[], End extends number, Direction extends SplitDirection, Count extends number[]> = IfThenElse<Equals<Count["length"], End>, T, IfThenElse<Equals<Direction, "f">, T extends [infer Cur, ...infer Rest extends any[]] ? [Cur, ...SplitEnd<Rest, End, Direction, [0, ...Count]>] : T, T extends [...infer Rest extends any[], infer _] ? SplitEnd<Rest, End, Direction, [0, ...Count]> : T>>;
+export type Split<T extends any[], Start extends number, End extends number> = 
+GuardV<[[GreaterThanOrEqual<Start, T["length"]>, "Start has to be less than length of T"], [GreaterThanOrEqual<End, T["length"]>, "End has to be less than length of T"], [
+  Not<SameSign<Start, End>>, "Start and End have to have the same sign"
+]]> &
+`${Start}` extends `-${infer N extends number}` ? SplitStart<T, N, "b", []> : SplitStart<T, Start, "f", []>;
+
+type SplitTest = Split<[1, 2, 3, 4], -1, 4>
 
 type AddDigits<A extends number, B extends number> =
   A extends 0 ? B
@@ -310,9 +329,9 @@ type RecursivelyAddDigitsFromMultipleNumbers<T extends number[][]> =
 
 type GetAfterCommaDigits<T extends ParseNumber[]> = T extends [infer Cur extends ParseNumber, ...infer Rest extends ParseNumber[]] ? 
 [ReverseTuple<Cur["afterComma"]>, ...GetAfterCommaDigits<Rest>] : [ReverseTuple<T[0]["afterComma"]>];
-type AddAfterCommaDigits<T extends ParseNumber[]> = RecursivelyAddDigitsFromMultipleNumbers<GetAfterCommaDigits<T>> extends infer Result extends number[] ? Result : never;
+type AddAfterCommaDigits<T extends ParseNumber[]> = RecursivelyAddDigitsFromMultipleNumbers<GetAfterCommaDigits<T>> extends infer Result extends number[] ? IfThenElse<LessThanOrEqual<Result["length"], MaxV<GetAfterCommaDigits<T>>>, { afterComma: Result, beforeComma: []}, > : never;
 type _AddV<T extends ParseNumber[]> = ;
 export type AddV<T extends number[]> = _AddV<ParseNumbers<T>>;
-export type Add<A extends number, B extends number> = _Add<ParseNumber<A>, ParseNumber<B>>;
+export type Add<A extends number, B extends number> = AddV<[ParseNumber<A>, ParseNumber<B>]>;
 
 type T = AddAfterCommaDigits<[ParseNumber<5>, ParseNumber<10>]>
